@@ -1,0 +1,49 @@
+graph TB
+    subgraph Frontend["🖥️ Frontend (React)"]
+        UI[User Interface]
+        Upload[Image Upload]
+        Display[Results Display]
+    end
+
+    subgraph Backend["⚙️ Backend (Python + Flask)"]
+        API[Flask API]
+        Process[Image Processing]
+    end
+
+    subgraph AI["🤖 AI Engine"]
+        Claude[Claude Sonnet 4<br/>Vision API]
+    end
+
+    subgraph Data["📊 Extracted Data"]
+        LR[LR Number]
+        Date[Delivery Date]
+        Customer[Customer Name]
+        Sig[Signature Status]
+        Stamp[Stamp Status]
+        Notes[Damage Notes]
+    end
+
+    UI --> Upload
+    Upload -->|HTTP POST| API
+    API --> Process
+    Process -->|Base64 Image| Claude
+    Claude -->|JSON Response| Process
+    Process --> LR
+    Process --> Date
+    Process --> Customer
+    Process --> Sig
+    Process --> Stamp
+    Process --> Notes
+    
+    LR --> Display
+    Date --> Display
+    Customer --> Display
+    Sig --> Display
+    Stamp --> Display
+    Notes --> Display
+    Display --> UI
+
+    style Frontend fill:#e3f2fd
+    style Backend fill:#fff3e0
+    style AI fill:#f3e5f5
+    style Data fill:#e8f5e9

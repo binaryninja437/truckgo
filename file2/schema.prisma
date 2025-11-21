@@ -1,0 +1,161 @@
+// Prisma Schema - POD Digitizer MVP Database Structure
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User Management
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String   // Hashed
+  name      String
+  role      UserRole @default(DRIVER)
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  tripsAsDriver Trip[]   @relation("DriverTrips")
+  createdTrips  Trip[]   @relation("CreatedByAdmin")
+  podApprovals  POD[]    @relation("ApprovedBy")
+
+  @@map("users")
+}
+
+enum UserRole {
+  ADMIN
+  DRIVER
+  MANAGER
+}
+
+// Customer Management
+model Customer {
+  id        String   @id @default(uuid())
+  name      String
+  email     String?
+  phone     String?
+  address   String?
+  gstin     String?  // GST Number for India
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  trips Trip[]
+
+  @@map("customers")
+}
+
+// Trip/Shipment Management
+model Trip {
+  id               String     @id @default(uuid())
+  lrNumber         String     @unique // Lorry Receipt Number
+  customerName     String     // Denormalized for quick access
+  customerId       String
+  customer         Customer   @relation(fields: [customerId], references: [id])
+  
+  driverName       String     // Denormalized
+  driverId         String
+  driver           User       @relation("DriverTrips", fields: [driverId], references: [id])
+  
+  goodsDescription String
+  quantity         String?
+  fromLocation     String
+  toLocation       String
+  
+  status           TripStatus @default(ASSIGNED)
+  
+  // Dates
+  assignedAt       DateTime   @default(now())
+  deliveredAt      DateTime?
+  completedAt      DateTime?
+  
+  // Admin who created this
+  createdById      String
+  createdBy        User       @relation("CreatedByAdmin", fields: [createdById], references: [id])
+  
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  // Relations
+  pod POD?
+
+  @@map("trips")
+}
+
+enum TripStatus {
+  ASSIGNED      // Trip assigned to driver
+  IN_TRANSIT    // Driver started journey
+  DELIVERED     // Driver completed delivery
+  POD_SUBMITTED // POD uploaded, waiting approval
+  VERIFIED      // Admin verified POD
+  COMPLETED     // Everything done, invoice sent
+  CANCELLED     // Trip cancelled
+}
+
+// Proof of Delivery
+model POD {
+  id                String     @id @default(uuid())
+  
+  // Link to trip
+  tripId            String     @unique
+  trip              Trip       @relation(fields: [tripId], references: [id])
+  
+  // Image storage
+  imageUrl          String     // Path to stored image
+  imageFilename     String
+  
+  // AI Extracted Data
+  extractedLrNumber     String?
+  extractedDate         String?
+  extractedCustomer     String?
+  extractedGoods        String?
+  extractedQuantity     String?
+  signaturePresent      String?   // Yes/No/Unclear
+  stampPresent          String?   // Yes/No/Unclear
+  damageNotes           String?
+  additionalNotes       String?
+  confidenceScore       String?   // High/Medium/Low
+  
+  // Verification
+  status            PODStatus  @default(PENDING)
+  verifiedAt        DateTime?
+  verifiedById      String?
+  verifiedBy        User?      @relation("ApprovedBy", fields: [verifiedById], references: [id])
+  verificationNotes String?    // Admin can add notes
+  
+  // Metadata
+  submittedAt       DateTime   @default(now())
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  @@map("pods")
+}
+
+enum PODStatus {
+  PENDING   // Waiting for admin review
+  APPROVED  // Admin approved
+  REJECTED  // Admin rejected (needs resubmit)
+  FLAGGED   // Anomaly detected, needs attention
+}
+
+// Analytics & Audit Log (Optional but useful)
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String   // LOGIN, CREATE_TRIP, APPROVE_POD, etc.
+  entity    String?  // TRIP, POD, USER
+  entityId  String?
+  details   String?  // JSON string with additional info
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
